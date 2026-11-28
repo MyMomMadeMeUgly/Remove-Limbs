@@ -1,4 +1,3 @@
-```lua
 -- Character Part Teleporter GUI
 -- R6 / R15 Automatic Detection
 -- Mobile + PC Support
@@ -426,4 +425,3 @@ end)
 
 -- Initial setup
 generateParts(character)
-```
