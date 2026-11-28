@@ -1,5 +1,7 @@
+```lua
 -- Character Part Teleporter GUI
--- Based on your original script
+-- R6 / R15 Automatic Detection
+-- Mobile + PC Support
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -11,40 +13,60 @@ local VOID_Y_POSITION = -5000
 
 local hasRun = false
 local selectedParts = {}
+local buttons = {}
+local character
+local currentRig
 
 local BODY_PARTS = {
-    "Head",
-    "HumanoidRootPart",
+    R6 = {
+        "Head",
+        "HumanoidRootPart",
+        "Torso",
+        "Left Arm",
+        "Right Arm",
+        "Left Leg",
+        "Right Leg"
+    },
 
-    -- R6
-    "Torso",
-    "Left Arm",
-    "Right Arm",
-    "Left Leg",
-    "Right Leg",
+    R15 = {
+        "Head",
+        "HumanoidRootPart",
+        "UpperTorso",
+        "LowerTorso",
 
-    -- R15
-    "UpperTorso",
-    "LowerTorso",
+        "LeftUpperArm",
+        "LeftLowerArm",
+        "LeftHand",
 
-    "LeftUpperArm",
-    "LeftLowerArm",
-    "LeftHand",
+        "RightUpperArm",
+        "RightLowerArm",
+        "RightHand",
 
-    "RightUpperArm",
-    "RightLowerArm",
-    "RightHand",
+        "LeftUpperLeg",
+        "LeftLowerLeg",
+        "LeftFoot",
 
-    "LeftUpperLeg",
-    "LeftLowerLeg",
-    "LeftFoot",
-
-    "RightUpperLeg",
-    "RightLowerLeg",
-    "RightFoot"
+        "RightUpperLeg",
+        "RightLowerLeg",
+        "RightFoot"
+    }
 }
 
-local character = player.Character or player.CharacterAdded:Wait()
+-- Detect rig
+local function detectRig(char)
+    local humanoid = char:WaitForChild("Humanoid")
+
+    if humanoid.RigType == Enum.HumanoidRigType.R6 then
+        return "R6"
+    elseif humanoid.RigType == Enum.HumanoidRigType.R15 then
+        return "R15"
+    end
+
+    return nil
+end
+
+character = player.Character or player.CharacterAdded:Wait()
+currentRig = detectRig(character)
 
 -- GUI
 local gui = Instance.new("ScreenGui")
@@ -52,6 +74,7 @@ gui.Name = "VoidPartSelector"
 gui.ResetOnSpawn = false
 gui.Parent = PlayerGui
 
+-- Main frame
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 290, 0, 430)
 main.Position = UDim2.new(0.5, -145, 0.5, -215)
@@ -63,7 +86,7 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
 -- Title
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 40)
+title.Size = UDim2.new(1, -40, 0, 40)
 title.BackgroundColor3 = Color3.fromRGB(42, 42, 52)
 title.Text = "VOID PART SELECTOR"
 title.TextColor3 = Color3.new(1, 1, 1)
@@ -73,44 +96,86 @@ title.Parent = main
 
 Instance.new("UICorner", title).CornerRadius = UDim.new(0, 10)
 
--- Mobile + PC dragging
-local dragging = false
-local dragStart
-local startPosition
+-- Close button
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 40, 0, 40)
+closeButton.Position = UDim2.new(1, -40, 0, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(170, 55, 55)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.TextSize = 17
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = main
 
-title.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0, 8)
 
-        dragging = true
-        dragStart = input.Position
-        startPosition = main.Position
-    end
+-- Reopen button
+local reopenButton = Instance.new("TextButton")
+reopenButton.Size = UDim2.new(0, 110, 0, 38)
+reopenButton.Position = UDim2.new(0, 15, 0.5, -19)
+reopenButton.BackgroundColor3 = Color3.fromRGB(45, 110, 180)
+reopenButton.Text = "OPEN GUI"
+reopenButton.TextColor3 = Color3.new(1, 1, 1)
+reopenButton.TextSize = 14
+reopenButton.Font = Enum.Font.GothamBold
+reopenButton.Visible = false
+reopenButton.Parent = gui
+
+Instance.new("UICorner", reopenButton).CornerRadius = UDim.new(0, 8)
+
+closeButton.Activated:Connect(function()
+    main.Visible = false
+    reopenButton.Visible = true
 end)
 
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-
-        local delta = input.Position - dragStart
-
-        main.Position = UDim2.new(
-            startPosition.X.Scale,
-            startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale,
-            startPosition.Y.Offset + delta.Y
-        )
-    end
+reopenButton.Activated:Connect(function()
+    main.Visible = true
+    reopenButton.Visible = false
 end)
 
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
-end)
+-- Draggable main GUI
+local function makeDraggable(frame, dragObject)
+    local dragging = false
+    local dragStart
+    local startPosition
+
+    dragObject.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = true
+            dragStart = input.Position
+            startPosition = frame.Position
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+
+            local delta = input.Position - dragStart
+
+            frame.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+makeDraggable(main, title)
+makeDraggable(reopenButton, reopenButton)
 
 -- Scrolling list
 local scrolling = Instance.new("ScrollingFrame")
@@ -122,6 +187,8 @@ scrolling.ScrollBarThickness = 5
 scrolling.CanvasSize = UDim2.new(0, 0, 0, 0)
 scrolling.Parent = main
 
+Instance.new("UICorner", scrolling).CornerRadius = UDim.new(0, 6)
+
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
 layout.Parent = scrolling
@@ -132,9 +199,17 @@ layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
     )
 end)
 
-local buttons = {}
+-- Clear old buttons
+local function clearButtons()
+    for _, button in pairs(buttons) do
+        button:Destroy()
+    end
 
--- Selection button
+    table.clear(buttons)
+    table.clear(selectedParts)
+end
+
+-- Create part button
 local function createButton(partName)
 
     local button = Instance.new("TextButton")
@@ -161,15 +236,10 @@ local function createButton(partName)
             button.Text = "[ ]  " .. partName
             button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
         end
-
     end)
 end
 
-for _, name in ipairs(BODY_PARTS) do
-    createButton(name)
-end
-
--- Selection update
+-- Update selection
 local function updateButton(name, state)
 
     selectedParts[name] = state
@@ -185,19 +255,36 @@ local function updateButton(name, state)
     end
 end
 
--- Default selection
-local function setDefaults()
+-- Rig-specific part generation
+local function generateParts(char)
 
-    table.clear(selectedParts)
+    currentRig = detectRig(char)
 
-    for _, name in ipairs(BODY_PARTS) do
+    clearButtons()
+
+    if not currentRig then
+        return
+    end
+
+    local availableParts = BODY_PARTS[currentRig]
+
+    for _, partName in ipairs(availableParts) do
+
+        local part = char:FindFirstChild(partName)
+
+        if part and part:IsA("BasePart") then
+            createButton(partName)
+        end
+    end
+
+    -- Default selection
+    for name, button in pairs(buttons) do
 
         if name ~= "HumanoidRootPart"
         and name ~= "Head"
         and name ~= "Torso" then
 
             updateButton(name, true)
-
         else
             updateButton(name, false)
         end
@@ -218,7 +305,7 @@ selectAll.Parent = main
 Instance.new("UICorner", selectAll).CornerRadius = UDim.new(0, 5)
 
 selectAll.Activated:Connect(function()
-    for _, name in ipairs(BODY_PARTS) do
+    for name in pairs(buttons) do
         updateButton(name, true)
     end
 end)
@@ -236,13 +323,19 @@ deselectAll.Parent = main
 
 Instance.new("UICorner", deselectAll).CornerRadius = UDim.new(0, 5)
 
+selectAll.Activated:Connect(function()
+    for name in pairs(buttons) do
+        updateButton(name, true)
+    end
+end)
+
 deselectAll.Activated:Connect(function()
-    for _, name in ipairs(BODY_PARTS) do
+    for name in pairs(buttons) do
         updateButton(name, false)
     end
 end)
 
--- Teleport selected
+-- Teleport button
 local teleport = Instance.new("TextButton")
 teleport.Position = UDim2.new(0, 10, 0, 365)
 teleport.Size = UDim2.new(1, -20, 0, 45)
@@ -255,6 +348,7 @@ teleport.Parent = main
 
 Instance.new("UICorner", teleport).CornerRadius = UDim.new(0, 6)
 
+-- Original teleport behavior
 local function voidSelectedParts()
 
     if hasRun then
@@ -265,6 +359,14 @@ local function voidSelectedParts()
     character = player.Character
 
     if not character then
+        return
+    end
+
+    -- Recheck rig before execution
+    local detectedRig = detectRig(character)
+
+    if detectedRig ~= currentRig then
+        teleport.Text = "RIG CHANGED - RELOAD"
         return
     end
 
@@ -283,11 +385,13 @@ local function voidSelectedParts()
                 part.CFrame = CFrame.new(0, VOID_Y_POSITION, 0)
 
                 local bodyGyro = part:FindFirstChild("BodyGyro")
+
                 if bodyGyro then
                     bodyGyro:Destroy()
                 end
 
                 local bodyPosition = part:FindFirstChild("BodyPosition")
+
                 if bodyPosition then
                     bodyPosition:Destroy()
                 end
@@ -306,7 +410,7 @@ end
 
 teleport.Activated:Connect(voidSelectedParts)
 
--- Character respawn
+-- Respawn handling
 player.CharacterAdded:Connect(function(newCharacter)
 
     character = newCharacter
@@ -314,11 +418,12 @@ player.CharacterAdded:Connect(function(newCharacter)
 
     task.wait(0.5)
 
-    setDefaults()
+    generateParts(newCharacter)
 
     teleport.Text = "TELEPORT SELECTED PARTS"
 
 end)
 
--- Initial defaults
-setDefaults()
+-- Initial setup
+generateParts(character)
+```
